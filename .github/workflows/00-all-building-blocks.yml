@@ -1,0 +1,182 @@
+# =============================================================================
+# 00 - All building blocks (teaching workflow)
+# One file that shows every concept from the KT. Read it top to bottom.
+# =============================================================================
+
+# NAME: shown in the Actions tab
+name: 00 - All building blocks
+
+# -----------------------------------------------------------------------------
+# 1. EVENT / TRIGGER (on:) - what starts the workflow
+# -----------------------------------------------------------------------------
+on:
+  workflow_dispatch:            # manual "Run workflow" button
+    inputs:                     # INPUTS: values the user types when running
+      name:
+        description: Your name
+        default: World
+      environment:
+        description: Target environment
+        type: choice
+        options: [dev, test]
+        default: dev
+  push:                         # runs on every push...
+    branches: [main]            # ...but only to main
+  pull_request:                 # runs on pull requests
+  # schedule:                   # CRON: uncomment to run daily at 06:00 UTC
+  #   - cron: "0 6 * * *"
+
+# -----------------------------------------------------------------------------
+# 2. PERMISSIONS - least privilege for the built-in GITHUB_TOKEN
+#    Every run gets a temporary token. Give it only what the workflow needs;
+#    anything not listed here is set to "none".
+#    Levels: read | write | none
+# -----------------------------------------------------------------------------
+permissions:
+  contents: read          # read repo code (needed by actions/checkout)
+  actions: read           # read workflow runs / artifacts
+  pull-requests: write    # comment on or label pull requests
+  issues: write           # create or comment on issues
+  checks: write           # publish check results on a PR
+  packages: read          # pull packages / container images
+  # id-token: write       # needed for OIDC login to Azure/AWS (no stored passwords)
+  # contents: write       # needed only if the workflow pushes commits or tags
+  #
+  # You can also set permissions per job (see the 'deploy' job) to give
+  # a single job more or less access than the rest of the workflow.
+
+# -----------------------------------------------------------------------------
+# 3. ENV - workflow-level environment variables (available in every job/step)
+# -----------------------------------------------------------------------------
+env:
+  GREETING: Hello
+
+# -----------------------------------------------------------------------------
+# 4. CONCURRENCY - control runs that happen at the same time
+#    Problem: two pushes in quick succession start two runs together. For a
+#    deploy this can mean two deployments racing and overwriting each other.
+#    Solution: give runs a "group" name. Only ONE run per group is active.
+#      group:              runs with the same group name share one slot.
+#                          Here it is per branch: all-blocks-refs/heads/main
+#      cancel-in-progress: true  -> a new run cancels the older running one
+#                          (good for CI: only the latest commit matters)
+#                          false -> the new run waits in the queue
+#                          (good for deploys: never cancel half-way)
+#    Try it: push twice quickly and watch the first run get cancelled.
+#    Can also be set per job (see 'deploy') so only deploys are serialized.
+# -----------------------------------------------------------------------------
+concurrency:
+  group: all-blocks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ===========================================================================
+  # JOB 1: basics - runner, steps, context, inputs, actions, secrets, variables
+  # ===========================================================================
+  basics:
+    runs-on: ubuntu-latest      # RUNNER: a fresh VM for this job
+    # OUTPUTS: pass a value from this job to other jobs
+    outputs:
+      greeting: ${{ steps.make.outputs.msg }}
+    steps:
+      # STEP using an ACTION (uses:) - reusable, ready-made, pinned to a version
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      # STEP running your own command (run:)
+      - name: Context and inputs
+        run: |
+          echo "$GREETING ${{ inputs.name || 'World' }}"
+          echo "Triggered by: ${{ github.event_name }}"
+          echo "Actor:        ${{ github.actor }}"
+          echo "Repository:   ${{ github.repository }}"
+          echo "Commit SHA:   ${{ github.sha }}"
+          echo "Runner OS:    ${{ runner.os }}"
+
+      # Files from checkout are available on the runner
+      - name: List repo files
+        run: ls -la
+
+      # VARIABLE (vars.*) is plain text; SECRET (secrets.*) is masked as ***
+      - name: Variable and secret
+        run: |
+          echo "API_URL (variable): ${{ vars.API_URL }}"
+          echo "API_KEY (secret):   ${{ secrets.API_KEY }}"   # prints ***
+
+      # Step OUTPUT: write key=value to $GITHUB_OUTPUT, read it with steps.<id>.outputs
+      - name: Create an output
+        id: make
+        run: echo "msg=Built at $(date -u +%H:%M:%S)" >> "$GITHUB_OUTPUT"
+
+      # CONDITION (if:) - this step only runs on manual runs
+      - name: Only on manual runs
+        if: github.event_name == 'workflow_dispatch'
+        run: echo "You clicked Run workflow"
+
+      # if: failure() runs only when an earlier step failed; always() runs regardless
+      - name: Always runs (even after failures)
+        if: always()
+        run: echo "Cleanup / notify goes here"
+
+  # ===========================================================================
+  # JOB 2: needs, outputs and artifacts
+  # ===========================================================================
+  report:
+    needs: basics               # NEEDS: waits for 'basics'; skipped if it fails
+    runs-on: ubuntu-latest
+    steps:
+      - name: Use output from previous job
+        run: echo "basics said -> ${{ needs.basics.outputs.greeting }}"
+
+      - name: Create a file
+        run: echo "Report for commit ${{ github.sha }}" > report.txt
+
+      # ARTIFACT: save a file from the run so you can download it
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:                   # 'with:' passes INPUTS to an action
+          name: report
+          path: report.txt
+
+  # ===========================================================================
+  # JOB 3: matrix - same job, several values, run in parallel
+  # ===========================================================================
+  matrix-demo:
+    needs: basics
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        env_name: [dev, test]
+    steps:
+      - run: echo "Running for ${{ matrix.env_name }}"
+
+  # ===========================================================================
+  # JOB 4: deploy - download artifact, ENVIRONMENT (own secrets + approval)
+  # ===========================================================================
+  deploy:
+    needs: [report, matrix-demo]        # waits for both jobs
+    runs-on: ubuntu-latest
+    # Only deploy from main (not on pull requests)
+    if: github.ref == 'refs/heads/main'
+    # ENVIRONMENT: uses secrets scoped to 'dev'. For 'prod' you can add
+    # Required reviewers so the job pauses until someone approves.
+    environment: dev
+    # JOB-LEVEL PERMISSIONS: override the workflow-level ones for this job only
+    permissions:
+      contents: read
+    # JOB-LEVEL CONCURRENCY: deploys to the same environment run one at a time
+    # and are queued (not cancelled) so a deployment is never stopped half-way
+    concurrency:
+      group: deploy-${{ inputs.environment || 'dev' }}
+      cancel-in-progress: false
+    steps:
+      - name: Download artifact from previous job
+        uses: actions/download-artifact@v4
+        with:
+          name: report
+
+      - name: Deploy
+        run: |
+          cat report.txt
+          echo "Deploying to ${{ inputs.environment || 'dev' }}"
+          echo "Env secret (masked): ${{ secrets.DEMO_SECRET }}"
