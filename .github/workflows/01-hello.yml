@@ -1,0 +1,19 @@
+name: 01 - Hello workflow
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Your name
+        default: World
+
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Say hello
+        run: echo "Hello ${{ inputs.name }} from ${{ github.actor }}"
+      - name: Show commit and repo
+        run: |
+          echo "Repo:   ${{ github.repository }}"
+          echo "Commit: ${{ github.sha }}"

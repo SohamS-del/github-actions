@@ -1,0 +1,30 @@
+name: 03 - Jobs, needs and artifacts
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create a report
+        run: |
+          echo "Build finished at $(date -u)" > report.txt
+          echo "Commit: ${{ github.sha }}" >> report.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: report
+          path: report.txt
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: report
+      - name: Pretend to deploy
+        run: |
+          cat report.txt
+          echo "Deploying..."

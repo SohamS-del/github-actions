@@ -1,0 +1,25 @@
+name: 02 - Call REST API with secret
+
+# Setup (Settings > Secrets and variables > Actions):
+#   Secret   API_KEY  = any dummy value (httpbin echoes it back; no real key needed)
+#   Variable API_URL  = https://httpbin.org/bearer
+on:
+  workflow_dispatch:
+    inputs:
+      city:
+        description: Sample input (sent as a query parameter)
+        default: Stockholm
+
+jobs:
+  call-api:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call REST API
+        run: |
+          curl -s -f "${{ vars.API_URL }}?city=${{ inputs.city }}" \
+            -H "Authorization: Bearer ${{ secrets.API_KEY }}" \
+            -o response.json
+      - name: Show result
+        run: cat response.json
+      - name: Print one field with jq
+        run: jq -r '.authenticated' response.json
