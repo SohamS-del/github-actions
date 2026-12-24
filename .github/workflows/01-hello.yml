@@ -6,6 +6,14 @@ on:
       name:
         description: Your name
         default: World
+      city:
+        description: Your city
+        default: Pune
+      environment:
+        description: Choose environment
+        type: choice
+        options: [dev, test]
+        default: dev
 
 jobs:
   hello:
@@ -13,6 +21,15 @@ jobs:
     steps:
       - name: Say hello
         run: echo "Hello ${{ inputs.name }} from ${{ github.actor }}"
+      - name: Print inputs
+        run: |
+          echo "Name: ${{ inputs.name }}"
+          echo "City: ${{ inputs.city }}"
+          echo "Environment: ${{ inputs.environment }}"
+      - name: Date and runner OS
+        run: |
+          date
+          echo "Runner OS: ${{ runner.os }}"
       - name: Show commit and repo
         run: |
           echo "Repo:   ${{ github.repository }}"
