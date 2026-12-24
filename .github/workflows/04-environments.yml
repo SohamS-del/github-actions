@@ -1,7 +1,5 @@
 name: 04 - Environments and approval
 
-# Setup: Settings > Environments > create "dev" and "prod".
-# On "prod" enable Required reviewers. Add a secret DEMO_SECRET to each environment.
 on:
   workflow_dispatch:
 
@@ -12,9 +10,16 @@ jobs:
     steps:
       - run: echo "Deploying to dev. Secret is masked -> ${{ secrets.DEMO_SECRET }}"
 
-  deploy-prod:
+  deploy-test:
     needs: deploy-dev
     runs-on: ubuntu-latest
-    environment: prod # waits here for approval
+    environment: test
+    steps:
+      - run: echo "Deploying to test"
+
+  deploy-prod:
+    needs: deploy-test
+    runs-on: ubuntu-latest
+    environment: prod
     steps:
       - run: echo "Deploying to prod after approval"
