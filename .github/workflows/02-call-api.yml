@@ -6,23 +6,18 @@ on:
       city:
         description: Sample input (sent as a query parameter)
         default: Stockholm
-  push:
-  schedule:
-    - cron: "*/15 * * * *"
 
 jobs:
   call-api:
     runs-on: ubuntu-latest
     steps:
-      - name: Print HTTP status code
-        run: |
-          curl -s -o /dev/null -w "%{http_code}" \
-            "${{ vars.API_URL }}?city=${{ inputs.city || 'Stockholm' }}" \
-            -H "Authorization: Bearer ${{ secrets.API_KEY }}" \
-            -H "X-User-Name: ${{ secrets.USER_NAME }}"
       - name: Call REST API
         run: |
           curl -s -f "${{ vars.API_URL }}?city=${{ inputs.city }}" \
             -H "Authorization: Bearer ${{ secrets.API_KEY }}" \
             -H "X-User-Name: ${{ secrets.USER_NAME }}" \
             -o response.json
+      - name: Show result
+        run: cat response.json
+      - name: Print one field with jq
+        run: jq -r '.authenticated' response.json
