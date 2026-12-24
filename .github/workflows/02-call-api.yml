@@ -7,8 +7,6 @@ on:
         description: Sample input (sent as a query parameter)
         default: Stockholm
   push:
-  schedule:
-    - cron: "*/15 * * * *"
 
 jobs:
   call-api:
