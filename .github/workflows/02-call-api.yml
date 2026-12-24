@@ -12,13 +12,9 @@ jobs:
   call-api:
     runs-on: ubuntu-latest
     steps:
-      - name: Call REST API
+      - name: Print HTTP status code
         run: |
-          curl -s -f "${{ vars.API_URL }}?city=${{ inputs.city || 'Stockholm' }}" \
+          curl -s -o /dev/null -w "%{http_code}" \
+            "${{ vars.API_URL }}?city=${{ inputs.city || 'Stockholm' }}" \
             -H "Authorization: Bearer ${{ secrets.API_KEY }}" \
-            -H "X-User-Name: ${{ secrets.USER_NAME }}" \
-            -o response.json
-      - name: Show result
-        run: cat response.json
-      - name: Print one field with jq
-        run: jq -r '.authenticated' response.json
+            -H "X-User-Name: ${{ secrets.USER_NAME }}"
