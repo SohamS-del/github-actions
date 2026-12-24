@@ -28,3 +28,9 @@ jobs:
         run: |
           cat report.txt
           echo "Deploying..."
+
+  notify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Done"
