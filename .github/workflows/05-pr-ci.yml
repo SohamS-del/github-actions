@@ -12,3 +12,5 @@ jobs:
         run: |
           for f in $(git ls-files '*.json'); do jq empty "$f" && echo "OK $f"; done
           for f in $(git ls-files '*.yml' '*.yaml'); do python3 -c "import yaml,sys; yaml.safe_load(open('$f'))" && echo "OK $f"; done
+      - name: Show PR author
+        run: echo "PR by ${{ github.actor }}"
