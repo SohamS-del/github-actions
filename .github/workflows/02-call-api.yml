@@ -6,6 +6,7 @@ on:
       city:
         description: Sample input (sent as a query parameter)
         default: Stockholm
+  push:
 
 jobs:
   call-api:
@@ -13,7 +14,7 @@ jobs:
     steps:
       - name: Call REST API
         run: |
-          curl -s -f "${{ vars.API_URL }}?city=${{ inputs.city }}" \
+          curl -s -f "${{ vars.API_URL }}?city=${{ inputs.city || 'Stockholm' }}" \
             -H "Authorization: Bearer ${{ secrets.API_KEY }}" \
             -H "X-User-Name: ${{ secrets.USER_NAME }}" \
             -o response.json
